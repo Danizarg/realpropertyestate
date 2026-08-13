@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -23,12 +24,15 @@ export default function SiteHeader() {
     >
       <div className="max-w-7xl mx-auto px-6 lg:px-12 h-16 flex items-center justify-between">
         {/* Logo */}
-        <Link
-          href="/"
-          className="font-display text-base tracking-[0.12em] uppercase text-[#111111] hover:opacity-70 transition-opacity"
-          style={{ fontFamily: "Cormorant Garamond, Georgia, serif", fontWeight: 500, letterSpacing: "0.14em" }}
-        >
-          Real Property Estate
+        <Link href="/" className="flex items-center hover:opacity-70 transition-opacity">
+          <Image
+            src="/logo.png"
+            alt="Real Property Estate"
+            width={200}
+            height={200}
+            priority
+            className="h-11 w-auto md:h-[52px]"
+          />
         </Link>
 
         {/* Desktop nav */}

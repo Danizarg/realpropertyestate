@@ -30,10 +30,17 @@ export default function SiteFooter() {
               href={WHATSAPP_GENERAL_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[13px] transition-colors hover:text-[#111111]"
+              className="block text-[13px] transition-colors hover:text-[#111111]"
               style={{ color: "#8A8781", fontFamily: "Inter, system-ui, sans-serif" }}
             >
               {WHATSAPP_DISPLAY_PHONE}
+            </a>
+            <a
+              href="mailto:info@realpropertyestate.online"
+              className="block text-[13px] transition-colors hover:text-[#111111] mt-1"
+              style={{ color: "#8A8781", fontFamily: "Inter, system-ui, sans-serif" }}
+            >
+              info@realpropertyestate.online
             </a>
           </div>
 

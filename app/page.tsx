@@ -65,6 +65,13 @@ export default async function HomePage() {
           {/* Content */}
           <div className="relative z-10 max-w-7xl mx-auto px-6 lg:px-12 pb-20 pt-32 w-full">
             <div className="max-w-2xl">
+              <Image
+                src="/logo.png"
+                alt="Real Property Estate"
+                width={200}
+                height={200}
+                className="h-20 md:h-24 w-auto mb-8 drop-shadow-xl"
+              />
               <p
                 className="text-[11px] tracking-[0.2em] uppercase mb-6"
                 style={{ color: "#8A8781", fontFamily: "Inter, system-ui, sans-serif" }}
