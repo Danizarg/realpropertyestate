@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { uploadPropertyImage } from "@/lib/images";
+import { parsePriceLabel } from "@/lib/utils";
 import type { PreviewRow, ImportResultRow, ImportSummary } from "./types";
 
 export async function runImport(
@@ -40,6 +41,7 @@ export async function runImport(
           slug: p.slug,
           short_description: p.short_description || p.long_description.slice(0, 200),
           long_description: p.long_description || null,
+          price: parsePriceLabel(p.price_label),
           price_label: p.price_label,
           location: p.location,
           bedrooms: p.bedrooms,

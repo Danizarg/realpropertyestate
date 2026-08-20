@@ -6,7 +6,7 @@ import { z } from "zod";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { slugify } from "@/lib/utils";
+import { slugify, parsePriceLabel } from "@/lib/utils";
 import { uploadPropertyImage } from "@/lib/images";
 import ImageUploader from "./ImageUploader";
 import StagedImagePicker from "./StagedImagePicker";
@@ -113,9 +113,13 @@ export default function PropertyForm({ mode, propertyId, defaultValues, existing
     }
   }, [nameValue, mode, setValue]);
 
-  async function onSubmit(data: FormData) {
+  async function onSubmit(rawData: FormData) {
     setServerError("");
     const supabase = createClient();
+    const data = {
+      ...rawData,
+      price: rawData.price ?? parsePriceLabel(rawData.price_label),
+    };
 
     try {
       if (mode === "new") {

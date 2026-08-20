@@ -17,6 +17,13 @@ export function formatPrice(price: number | null, label: string): string {
   }).format(price);
 }
 
+export function parsePriceLabel(label: string | null | undefined): number | null {
+  if (!label) return null;
+  const digits = label.replace(/[^\d]/g, "");
+  if (!digits) return null;
+  return parseInt(digits, 10);
+}
+
 export function cn(...classes: (string | undefined | null | false)[]): string {
   return classes.filter(Boolean).join(" ");
 }
