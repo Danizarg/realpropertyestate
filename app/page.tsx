@@ -137,6 +137,13 @@ export default async function HomePage() {
             >
               View all →
             </Link>
+            <Image
+              src="/logo.png"
+              alt="Real Property Estate"
+              width={200}
+              height={200}
+              className="h-16 w-auto md:hidden"
+            />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10">
