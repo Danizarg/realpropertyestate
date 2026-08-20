@@ -1,7 +1,5 @@
 "use client";
 
-import { PROPERTY_TYPES, LISTING_TYPES, PETS_OPTIONS } from "@/lib/types";
-
 export interface Filters {
   location: string;
   minPrice: string;
@@ -17,6 +15,9 @@ export interface Filters {
 interface FilterBarProps {
   filters: Filters;
   onChange: (filters: Filters) => void;
+  availableLocations: string[];
+  availableTypes: string[];
+  availablePets: string[];
 }
 
 const selectStyle: React.CSSProperties = {
@@ -47,7 +48,7 @@ const labelStyle: React.CSSProperties = {
   marginBottom: 4,
 };
 
-export default function FilterBar({ filters, onChange }: FilterBarProps) {
+export default function FilterBar({ filters, onChange, availableLocations, availableTypes, availablePets }: FilterBarProps) {
   const update = (key: keyof Filters, value: string) =>
     onChange({ ...filters, [key]: value });
 
@@ -60,13 +61,16 @@ export default function FilterBar({ filters, onChange }: FilterBarProps) {
         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
           <div>
             <label style={labelStyle}>Location</label>
-            <input
-              type="text"
-              placeholder="Any location"
+            <select
               value={filters.location}
               onChange={(e) => update("location", e.target.value)}
-              style={inputStyle}
-            />
+              style={selectStyle}
+            >
+              <option value="">Any location</option>
+              {availableLocations.map((loc) => (
+                <option key={loc} value={loc}>{loc}</option>
+              ))}
+            </select>
           </div>
 
           <div>
@@ -113,7 +117,7 @@ export default function FilterBar({ filters, onChange }: FilterBarProps) {
               style={selectStyle}
             >
               <option value="">All types</option>
-              {PROPERTY_TYPES.map((t) => (
+              {availableTypes.map((t) => (
                 <option key={t} value={t}>{t}</option>
               ))}
             </select>
@@ -127,7 +131,7 @@ export default function FilterBar({ filters, onChange }: FilterBarProps) {
               style={selectStyle}
             >
               <option value="">Any</option>
-              {PETS_OPTIONS.map((p) => (
+              {availablePets.map((p) => (
                 <option key={p} value={p}>{p}</option>
               ))}
             </select>

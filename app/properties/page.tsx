@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
 import PropertyCard from "@/components/properties/PropertyCard";
@@ -50,6 +50,19 @@ export default function PropertiesPage() {
     load();
   }, []);
 
+  const availableLocations = useMemo(
+    () => Array.from(new Set(allProperties.map((p) => p.location).filter(Boolean))).sort(),
+    [allProperties]
+  );
+  const availableTypes = useMemo(
+    () => Array.from(new Set(allProperties.map((p) => p.property_type).filter((v): v is string => !!v))).sort(),
+    [allProperties]
+  );
+  const availablePets = useMemo(
+    () => Array.from(new Set(allProperties.map((p) => p.pets).filter((v): v is string => !!v))).sort(),
+    [allProperties]
+  );
+
   const filtered = allProperties
     .filter((p) => {
       if (filters.location && !p.location.toLowerCase().includes(filters.location.toLowerCase())) return false;
@@ -90,7 +103,13 @@ export default function PropertiesPage() {
         </div>
 
         {/* Filters */}
-        <FilterBar filters={filters} onChange={setFilters} />
+        <FilterBar
+          filters={filters}
+          onChange={setFilters}
+          availableLocations={availableLocations}
+          availableTypes={availableTypes}
+          availablePets={availablePets}
+        />
 
         {/* Results */}
         <div className="max-w-7xl mx-auto px-6 lg:px-12 py-16">
