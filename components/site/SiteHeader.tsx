@@ -22,7 +22,7 @@ export default function SiteHeader() {
       style={{ borderBottom: "1px solid #E6E3DE" }}
       className="bg-white sticky top-0 z-50"
     >
-      <div className="max-w-7xl mx-auto px-6 lg:px-12 h-16 flex items-center justify-between">
+      <div className="max-w-7xl mx-auto px-6 lg:px-12 h-20 flex items-center justify-between">
         {/* Logo */}
         <Link href="/" className="flex items-center hover:opacity-70 transition-opacity">
           <Image
@@ -31,7 +31,7 @@ export default function SiteHeader() {
             width={200}
             height={200}
             priority
-            className="h-11 w-auto md:h-[52px]"
+            className="h-16 w-auto md:h-[72px]"
           />
         </Link>
 

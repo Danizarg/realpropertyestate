@@ -1,6 +1,12 @@
-import type { HomepageCoverSettings } from "./types";
+import type { HomepageCoverSettings, AboutVideoSettings } from "./types";
 
 export const HOMEPAGE_COVER_KEY = "homepage_cover";
+export const ABOUT_VIDEO_KEY = "about_video";
+
+// Matches the hardcoded video that existed before this setting was added.
+export const DEFAULT_ABOUT_VIDEO: AboutVideoSettings = {
+  youtubeUrl: "https://www.youtube.com/watch?v=81kdLfUUg1o",
+};
 
 // Matches the hardcoded hero that existed before this setting was added —
 // used whenever no row exists yet in site_settings, so the homepage never

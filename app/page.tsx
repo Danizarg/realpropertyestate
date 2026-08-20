@@ -4,7 +4,8 @@ import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
 import PropertyCard from "@/components/properties/PropertyCard";
 import { SEED_PROPERTIES } from "@/lib/seed";
-import { getHomepageCoverSettings } from "@/lib/settings";
+import { getHomepageCoverSettings, getAboutVideoSettings } from "@/lib/settings";
+import { getYouTubeEmbedUrl } from "@/lib/utils";
 import type { Property } from "@/lib/types";
 
 async function getFeaturedProperties(): Promise<Property[]> {
@@ -30,6 +31,8 @@ async function getFeaturedProperties(): Promise<Property[]> {
 export default async function HomePage() {
   const featured = await getFeaturedProperties();
   const cover = await getHomepageCoverSettings();
+  const aboutVideo = await getAboutVideoSettings();
+  const aboutVideoEmbedUrl = getYouTubeEmbedUrl(aboutVideo.youtubeUrl);
 
   return (
     <>
@@ -70,7 +73,7 @@ export default async function HomePage() {
                 alt="Real Property Estate"
                 width={200}
                 height={200}
-                className="h-20 md:h-24 w-auto mb-8 drop-shadow-xl"
+                className="h-24 md:h-28 w-auto mb-8 drop-shadow-xl"
               />
               <p
                 className="text-[11px] tracking-[0.2em] uppercase mb-6"
@@ -184,17 +187,19 @@ export default async function HomePage() {
                   About us →
                 </Link>
               </div>
-              <div className="md:col-span-5">
-                <div className="relative overflow-hidden mx-auto" style={{ aspectRatio: "9/16", maxWidth: 360 }}>
-                  <iframe
-                    src="https://www.youtube.com/embed/81kdLfUUg1o"
-                    title="Real Property Estate"
-                    className="absolute inset-0 w-full h-full"
-                    allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                    allowFullScreen
-                  />
+              {aboutVideoEmbedUrl && (
+                <div className="md:col-span-5">
+                  <div className="relative overflow-hidden mx-auto" style={{ aspectRatio: "9/16", maxWidth: 360 }}>
+                    <iframe
+                      src={aboutVideoEmbedUrl}
+                      title="Real Property Estate"
+                      className="absolute inset-0 w-full h-full"
+                      allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      allowFullScreen
+                    />
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           </div>
         </section>

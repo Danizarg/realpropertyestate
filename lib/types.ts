@@ -48,6 +48,10 @@ export interface HomepageCoverSettings {
   buttonLink: string;
 }
 
+export interface AboutVideoSettings {
+  youtubeUrl: string;
+}
+
 export interface ContactSubmission {
   id: string;
   created_at: string;
