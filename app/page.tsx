@@ -142,7 +142,7 @@ export default async function HomePage() {
               alt="Real Property Estate"
               width={200}
               height={200}
-              className="h-16 w-auto md:hidden"
+              className="h-32 w-auto md:hidden"
             />
           </div>
 
