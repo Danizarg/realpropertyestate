@@ -1,16 +1,24 @@
 # Real Property Estate
 
-Luxury real estate website for Marbella, Spain. Built with Next.js 16, TypeScript, Tailwind CSS v4, and Supabase.
+Luxury real estate website for Marbella, Spain. Built with Next.js 16, TypeScript, Tailwind CSS v4, and Cloudflare (D1 + R2).
+
+## How the data is stored
+
+| Thing | Where | Notes |
+|---|---|---|
+| Listings, enquiries, settings | **Cloudflare D1** (SQLite) | Reached over the D1 HTTP REST API, because the site runs on Vercel rather than Cloudflare Workers |
+| Photos and floorplans | **Cloudflare R2** | Private bucket; images are served through this site's own `/img/...` route |
+| Owner login | A signed cookie | One account, password only. No auth provider |
+
+The bucket deliberately has **no custom domain**. Pointing one at R2 would have required moving the domain's nameservers to Cloudflare, which risked the client's email. Serving photos through `/img/...` avoids that entirely and lets Vercel's CDN cache them, so R2 is hit roughly once per image per edge location.
+
+> This project previously used Supabase. It was migrated away in December 2026 after the Supabase account hit a storage limit that blocked **reads as well as writes**, leaving no way to export the data without paying. Nothing Supabase remains.
 
 ---
 
 ## Setup
 
-### 1. Create a Supabase project
-
-Go to [supabase.com](https://supabase.com) and create a new project.
-
-### 2. Configure environment variables
+### 1. Configure environment variables
 
 Copy `.env.example` to `.env.local` and fill in your values:
 
@@ -18,36 +26,26 @@ Copy `.env.example` to `.env.local` and fill in your values:
 cp .env.example .env.local
 ```
 
-| Variable | Description |
+The two Cloudflare credentials are **different things** and are easy to confuse:
+
+| Variable | Where it comes from |
 |---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | Your Supabase project URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Your Supabase anon/public key |
-| `SUPABASE_SERVICE_ROLE_KEY` | Your Supabase service role key (server-side only) |
-| `OWNER_EMAIL` | The email address of the property owner (dashboard access) |
-| `NEXT_PUBLIC_SITE_URL` | Your production domain |
+| `CLOUDFLARE_API_TOKEN` | My Profile → API Tokens → Create Token → Account → **D1** → Edit |
+| `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | R2 → Manage API Tokens (S3-compatible keys) |
+| `CLOUDFLARE_D1_DATABASE_ID` | Shown when the database is created, or in the D1 dashboard |
+| `OWNER_PASSWORD` | Whatever you choose — this is the dashboard login |
+| `AUTH_SECRET` | 32+ random characters; signs the session cookie |
 
-### 3. Run database schema
+### 2. Create the database and apply the schema
 
-In the Supabase dashboard → SQL Editor, paste and run the contents of `supabase/schema.sql`.
+Create a D1 database named `realpropertyestate`, then run the contents of
+`cloudflare/schema.sql` against it (D1 dashboard → Console, or `wrangler d1 execute`).
 
-If this project's schema was already applied before the `site_settings` table existed, run `supabase/migrations/002_site_settings.sql` instead of re-running the whole schema file (which would error on tables/policies that already exist).
+### 3. Create the R2 bucket
 
-### 4. Create Storage buckets
+Create a bucket named `property-images`. Leave it **private** — the site proxies it.
 
-In Supabase → Storage, create two buckets, both set to **public** so URLs work without auth tokens:
-
-- `property-images` — property photos
-- `site-media` — homepage cover image/video (used by the "Homepage Cover" dashboard setting)
-
-**Note on upload size limits:** Supabase enforces a project-wide global file upload limit in addition to any per-bucket limit — on the free tier this is typically 50MB. If you set a bucket's file size limit higher than the project's global limit, uploads will fail with a "Payload too large" error even though the bucket itself allows it. This project's cover video upload is capped at 50MB client-side (in `lib/media.ts`) to match. If your plan allows a higher global limit, you can raise both the bucket's `file_size_limit` and the constant in `lib/media.ts`.
-
-After creating the buckets, run `supabase/storage-policies.sql` in the SQL Editor (for a brand-new project) — or, if `property-images` policies already exist, run only `supabase/migrations/003_site_media_storage_policies.sql`.
-
-### 5. Create owner user
-
-In Supabase → Authentication → Users, create a new user with the email address matching `OWNER_EMAIL`.
-
-### 6. Install dependencies
+### 4. Install dependencies
 
 ```bash
 npm install
@@ -63,7 +61,22 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-The site works without Supabase credentials — it falls back to seed data for public pages.
+Without Cloudflare credentials the public pages fall back to seed data, so the
+site still renders; the dashboard will refuse to open.
+
+---
+
+## Backing up everything
+
+Reads are never blocked by a storage limit on Cloudflare, so this always works:
+
+```bash
+node scripts/export-backup.mjs D:\backup
+node scripts/export-backup.mjs D:\backup --data-only   # database only, seconds
+```
+
+It writes every row, every photo, a `restore.sql` that rebuilds the database
+from nothing, and a `MANIFEST.json` to check against. Re-running resumes.
 
 ---
 
@@ -112,3 +125,22 @@ After deploying to Vercel:
 | `/dashboard/properties/new` | Add new property |
 | `/dashboard/properties/[id]/edit` | Edit property + manage images |
 | `/dashboard/settings` | Homepage cover image/video, overlay text and button |
+| `/img/[...key]` | Serves an R2 object through the site, CDN-cached |
+| `/api/properties` | Published listings as JSON, for the filter page |
+
+---
+
+## Conventions that imports must follow
+
+Anything writing listings into D1 has to match what the site expects:
+
+| Thing | Convention |
+|---|---|
+| Photo key in R2 | `properties/<slug>/photos/001.jpg` |
+| Floorplan key | `properties/<slug>/floorplans/001.jpg` |
+| `property_images.url` | `/img/<storage key>` |
+| `sort_order` | 0-based for photos; floorplans start at 1000 so they sort last |
+| `is_cover` | `1` on exactly one photo per property |
+| Booleans | SQLite integers `0`/`1` — **not** `true`/`false` |
+| `features` | A JSON array stored as TEXT |
+| `price` | Numeric. European formatting means `€2.995.000` is `2995000` — dots are thousands separators, not decimal points |

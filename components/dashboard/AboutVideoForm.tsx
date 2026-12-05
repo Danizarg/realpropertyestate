@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { createClient } from "@/lib/supabase/client";
-import { ABOUT_VIDEO_KEY } from "@/lib/settings-constants";
+import { saveAboutVideoAction } from "@/app/dashboard/actions";
 import { getYouTubeEmbedUrl } from "@/lib/utils";
 import type { AboutVideoSettings } from "@/lib/types";
 
@@ -51,12 +50,7 @@ export default function AboutVideoForm({ initial }: AboutVideoFormProps) {
     }
 
     try {
-      const supabase = createClient();
-      const { error: upsertError } = await supabase
-        .from("site_settings")
-        .upsert({ key: ABOUT_VIDEO_KEY, value: { youtubeUrl }, updated_at: new Date().toISOString() });
-
-      if (upsertError) throw new Error(upsertError.message);
+      await saveAboutVideoAction({ youtubeUrl });
       setSuccess(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");

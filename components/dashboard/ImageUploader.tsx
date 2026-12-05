@@ -2,8 +2,11 @@
 
 import { useState, useRef, useEffect } from "react";
 import Image from "next/image";
-import { createClient } from "@/lib/supabase/client";
-import { uploadPropertyImage } from "@/lib/images";
+import {
+  uploadPropertyImageAction,
+  deletePropertyImageAction,
+  setCoverImageAction,
+} from "@/app/dashboard/actions";
 import type { PropertyImage } from "@/lib/types";
 
 interface ImageUploaderProps {
@@ -31,14 +34,24 @@ export default function ImageUploader({
     setUploading(true);
     setError("");
 
-    const supabase = createClient();
     const newImages: PropertyImage[] = [];
 
     for (const file of Array.from(files)) {
       try {
-        const sortOrder = images.length + newImages.length;
-        const imgRecord = await uploadPropertyImage(supabase, propertyId, file, sortOrder);
-        newImages.push(imgRecord);
+        const form = new FormData();
+        form.set("file", file);
+
+        const uploaded = await uploadPropertyImageAction(propertyId, form);
+        newImages.push({
+          id: uploaded.id,
+          property_id: propertyId,
+          url: uploaded.url,
+          storage_path: uploaded.storage_path,
+          alt: file.name.replace(/\.[^.]+$/, ""),
+          sort_order: uploaded.sort_order,
+          is_cover: uploaded.is_cover,
+          created_at: new Date().toISOString(),
+        });
       } catch (err) {
         setError(err instanceof Error ? err.message : "Upload failed.");
       }
@@ -51,12 +64,13 @@ export default function ImageUploader({
   }
 
   async function deleteImage(img: PropertyImage) {
-    const supabase = createClient();
-
-    if (img.storage_path) {
-      await supabase.storage.from("property-images").remove([img.storage_path]);
+    setError("");
+    try {
+      await deletePropertyImageAction(img.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete that image.");
+      return;
     }
-    await supabase.from("property_images").delete().eq("id", img.id);
 
     const updated = images.filter((i) => i.id !== img.id);
     setImages(updated);
@@ -64,19 +78,13 @@ export default function ImageUploader({
   }
 
   async function setCover(img: PropertyImage) {
-    const supabase = createClient();
-
-    // Unset all covers
-    await supabase
-      .from("property_images")
-      .update({ is_cover: false })
-      .eq("property_id", propertyId);
-
-    // Set this one
-    await supabase
-      .from("property_images")
-      .update({ is_cover: true })
-      .eq("id", img.id);
+    setError("");
+    try {
+      await setCoverImageAction(propertyId, img.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not set the cover image.");
+      return;
+    }
 
     const updated = images.map((i) => ({ ...i, is_cover: i.id === img.id }));
     setImages(updated);

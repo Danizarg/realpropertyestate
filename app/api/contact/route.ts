@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
 import { Resend } from "resend";
+import { d1Execute, newId, nowIso, isD1Configured } from "@/lib/d1/client";
 
 export async function POST(request: Request) {
   const body = await request.json();
@@ -16,27 +16,36 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Missing required fields." }, { status: 400 });
   }
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-  if (supabaseUrl && serviceKey) {
-    const supabase = createClient(supabaseUrl, serviceKey);
-    const { error } = await supabase.from("contact_submissions").insert({
-      name,
-      email,
-      phone: phone || null,
-      interest: interest || null,
-      property_id: propertyId || null,
-      message,
-    });
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+  // Record the enquiry. If this fails the email below is still attempted,
+  // so a database problem never loses the owner a lead.
+  let stored = false;
+  if (isD1Configured()) {
+    try {
+      await d1Execute(
+        `INSERT INTO contact_submissions
+           (id, created_at, name, email, phone, interest, property_id, message)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          newId(),
+          nowIso(),
+          name,
+          email,
+          phone || null,
+          interest || null,
+          propertyId || null,
+          message,
+        ]
+      );
+      stored = true;
+    } catch (dbError) {
+      console.error("Could not store contact submission", dbError);
     }
   }
 
   const ownerEmail = process.env.OWNER_EMAIL;
   const resendKey = process.env.RESEND_API_KEY;
 
+  let emailed = false;
   if (resendKey && ownerEmail) {
     try {
       const resend = new Resend(resendKey);
@@ -57,9 +66,20 @@ export async function POST(request: Request) {
           .filter(Boolean)
           .join("\n"),
       });
+      emailed = true;
     } catch (emailErr) {
       console.error("Email send failed:", emailErr);
     }
+  }
+
+  // If the enquiry was neither stored nor emailed it is lost, so say so
+  // rather than showing the visitor a false confirmation.
+  if (!stored && !emailed) {
+    console.error("Contact submission could not be recorded or sent", { email });
+    return NextResponse.json(
+      { error: "We could not send your message. Please email us directly." },
+      { status: 502 }
+    );
   }
 
   return NextResponse.json({ ok: true });
