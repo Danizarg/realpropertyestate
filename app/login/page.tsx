@@ -1,35 +1,16 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
-import type { Metadata } from "next";
+import { useActionState } from "react";
+import { loginAction, type LoginState } from "./actions";
 
-// Can't use metadata in client components — handled in a wrapper or layout
+const INITIAL: LoginState = { error: null };
+
+/**
+ * Owner sign-in. There is one account, so only a password is asked for —
+ * it is checked on the server and exchanged for a signed session cookie.
+ */
 export default function LoginPage() {
-  const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setError("");
-    setLoading(true);
-
-    try {
-      const supabase = createClient();
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) throw error;
-      router.push("/dashboard");
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Login failed.";
-      setError(message);
-    } finally {
-      setLoading(false);
-    }
-  }
+  const [state, formAction, pending] = useActionState(loginAction, INITIAL);
 
   const inputStyle: React.CSSProperties = {
     border: "1px solid #E6E3DE",
@@ -61,52 +42,43 @@ export default function LoginPage() {
           </h1>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form action={formAction} className="space-y-5">
           <div>
             <label
-              className="block text-[11px] tracking-[0.08em] uppercase mb-2"
-              style={{ color: "#8A8781", fontFamily: "Inter, system-ui, sans-serif" }}
-            >
-              Email
-            </label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              style={inputStyle}
-            />
-          </div>
-
-          <div>
-            <label
+              htmlFor="password"
               className="block text-[11px] tracking-[0.08em] uppercase mb-2"
               style={{ color: "#8A8781", fontFamily: "Inter, system-ui, sans-serif" }}
             >
               Password
             </label>
             <input
+              id="password"
+              name="password"
               type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="current-password"
               required
+              autoFocus
               style={inputStyle}
             />
           </div>
 
-          {error && (
-            <p className="text-[13px]" style={{ color: "#8A8781", fontFamily: "Inter, system-ui, sans-serif" }}>
-              {error}
+          {state.error && (
+            <p
+              role="alert"
+              className="text-[13px]"
+              style={{ color: "#8A8781", fontFamily: "Inter, system-ui, sans-serif" }}
+            >
+              {state.error}
             </p>
           )}
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={pending}
             className="w-full py-4 text-[13px] tracking-[0.08em] uppercase text-white transition-opacity hover:opacity-80 disabled:opacity-50"
             style={{ background: "#111111", borderRadius: 4, fontFamily: "Inter, system-ui, sans-serif" }}
           >
-            {loading ? "Signing in..." : "Sign In"}
+            {pending ? "Signing in..." : "Sign In"}
           </button>
         </form>
 

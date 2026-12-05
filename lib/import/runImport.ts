@@ -1,10 +1,11 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
-import { uploadPropertyImage } from "@/lib/images";
+import {
+  createPropertyAction,
+  uploadPropertyImageAction,
+} from "@/app/dashboard/actions";
 import { parsePriceLabel } from "@/lib/utils";
 import type { PreviewRow, ImportResultRow, ImportSummary } from "./types";
 
 export async function runImport(
-  supabase: SupabaseClient,
   rows: PreviewRow[],
   onProgress?: (done: number, total: number) => void
 ): Promise<ImportSummary> {
@@ -34,40 +35,36 @@ export async function runImport(
   for (const row of importable) {
     const p = row.property;
     try {
-      const { data: newProp, error } = await supabase
-        .from("properties")
-        .insert({
-          name: p.name,
-          slug: p.slug,
-          short_description: p.short_description || p.long_description.slice(0, 200),
-          long_description: p.long_description || null,
-          price: parsePriceLabel(p.price_label),
-          price_label: p.price_label,
-          location: p.location,
-          bedrooms: p.bedrooms,
-          bathrooms: p.bathrooms,
-          internal_area: p.internal_area || null,
-          plot_size: p.plot_size || null,
-          outdoor_space: p.outdoor_space || null,
-          property_type: p.property_type || null,
-          listing_type: p.listing_type || null,
-          status: p.status || "Available",
-          pets: p.pets || null,
-          instagram_url: p.instagram_url || null,
-          tiktok_url: p.tiktok_url || null,
-          features: p.features.length > 0 ? p.features : null,
-          published: false,
-          featured: false,
-        })
-        .select()
-        .single();
-
-      if (error) throw new Error(error.message);
+      const newId = await createPropertyAction({
+        name: p.name,
+        slug: p.slug,
+        short_description: p.short_description || p.long_description.slice(0, 200),
+        long_description: p.long_description || null,
+        price: parsePriceLabel(p.price_label),
+        price_label: p.price_label,
+        location: p.location,
+        bedrooms: p.bedrooms,
+        bathrooms: p.bathrooms,
+        internal_area: p.internal_area || null,
+        plot_size: p.plot_size || null,
+        outdoor_space: p.outdoor_space || null,
+        property_type: p.property_type || null,
+        listing_type: p.listing_type || null,
+        status: p.status || "Available",
+        pets: p.pets || null,
+        instagram_url: p.instagram_url || null,
+        tiktok_url: p.tiktok_url || null,
+        features: p.features,
+        published: false,
+        featured: false,
+      });
 
       let imageFailures = 0;
-      for (let i = 0; i < p.images.length; i++) {
+      for (const image of p.images) {
         try {
-          await uploadPropertyImage(supabase, newProp.id, p.images[i].file, i);
+          const form = new FormData();
+          form.set("file", image.file);
+          await uploadPropertyImageAction(newId, form);
         } catch {
           imageFailures++;
         }
@@ -77,7 +74,7 @@ export async function runImport(
         name: p.name,
         slug: p.slug,
         status: "imported",
-        propertyId: newProp.id,
+        propertyId: newId,
         message: imageFailures > 0 ? `${imageFailures} image(s) failed to upload.` : undefined,
       });
     } catch (err) {

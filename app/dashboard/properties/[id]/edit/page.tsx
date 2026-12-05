@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import OwnerGuard from "@/components/dashboard/OwnerGuard";
 import DashboardShell from "@/components/dashboard/DashboardShell";
 import PropertyForm from "@/components/dashboard/PropertyForm";
+import { getPropertyById } from "@/lib/d1/properties";
 import type { Metadata } from "next";
 import type { Property } from "@/lib/types";
 
@@ -11,15 +12,9 @@ interface PageProps {
 
 async function getProperty(id: string): Promise<Property | null> {
   try {
-    const { createClient } = await import("@/lib/supabase/server");
-    const supabase = await createClient();
-    const { data } = await supabase
-      .from("properties")
-      .select("*, property_images(*)")
-      .eq("id", id)
-      .single();
-    return (data as Property) ?? null;
-  } catch {
+    return await getPropertyById(id);
+  } catch (error) {
+    console.error("Could not load property for editing", id, error);
     return null;
   }
 }

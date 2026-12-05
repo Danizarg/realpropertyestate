@@ -2,7 +2,7 @@ import OwnerGuard from "@/components/dashboard/OwnerGuard";
 import DashboardShell from "@/components/dashboard/DashboardShell";
 import HomepageCoverForm from "@/components/dashboard/HomepageCoverForm";
 import AboutVideoForm from "@/components/dashboard/AboutVideoForm";
-import { getHomepageCoverSettings, getAboutVideoSettings } from "@/lib/settings";
+import { getHomepageCoverSettings, getAboutVideoSettings } from "@/lib/d1/settings";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {

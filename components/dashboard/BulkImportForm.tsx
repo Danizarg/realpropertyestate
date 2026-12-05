@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/client";
+import { listExistingSlugsAction } from "@/app/dashboard/actions";
 import { parseImportZip } from "@/lib/import/parseZip";
 import { parseImportCsv } from "@/lib/import/parseCsv";
 import { validateAll } from "@/lib/import/validate";
@@ -65,8 +65,6 @@ export default function BulkImportForm() {
     setParsing(true);
 
     try {
-      const supabase = createClient();
-
       const properties =
         method === "zip"
           ? await parseImportZip(zipFile!)
@@ -76,8 +74,7 @@ export default function BulkImportForm() {
         throw new Error("No properties found in the uploaded file(s).");
       }
 
-      const { data: existing } = await supabase.from("properties").select("slug");
-      const existingSlugs = new Set((existing ?? []).map((p) => p.slug as string));
+      const existingSlugs = new Set(await listExistingSlugsAction());
 
       setPreviewRows(validateAll(properties, existingSlugs));
     } catch (err) {
@@ -93,8 +90,9 @@ export default function BulkImportForm() {
     setProgress({ done: 0, total: 0 });
 
     try {
-      const supabase = createClient();
-      const result = await runImport(supabase, previewRows, (done, total) => setProgress({ done, total }));
+      const result = await runImport(previewRows, (done, total) =>
+        setProgress({ done, total })
+      );
       setSummary(result);
     } catch (err) {
       setParseError(err instanceof Error ? err.message : "Import failed.");

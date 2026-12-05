@@ -3,6 +3,9 @@ import Image from "next/image";
 import OwnerGuard from "@/components/dashboard/OwnerGuard";
 import DashboardShell from "@/components/dashboard/DashboardShell";
 import PublishToggle from "@/components/dashboard/PublishToggle";
+import { revalidatePath } from "next/cache";
+import { listProperties, updateProperty } from "@/lib/d1/properties";
+import { requireOwner } from "@/lib/auth/owner";
 import type { Metadata } from "next";
 import type { Property } from "@/lib/types";
 
@@ -12,25 +15,29 @@ export const metadata: Metadata = {
 
 async function getAllProperties(): Promise<Property[]> {
   try {
-    const { createClient } = await import("@/lib/supabase/server");
-    const supabase = await createClient();
-    const { data } = await supabase
-      .from("properties")
-      .select("*, property_images(*)")
-      .order("created_at", { ascending: false });
-    return (data as Property[]) ?? [];
-  } catch {
+    return await listProperties({ includeUnpublished: true, sort: "newest" });
+  } catch (error) {
+    console.error("Could not load dashboard properties", error);
     return [];
   }
 }
 
-async function toggleField(id: string, field: "published" | "featured", value: boolean) {
+async function toggleField(
+  id: string,
+  field: "published" | "featured",
+  value: boolean
+) {
   "use server";
-  try {
-    const { createClient } = await import("@/lib/supabase/server");
-    const supabase = await createClient();
-    await supabase.from("properties").update({ [field]: value }).eq("id", id);
-  } catch {}
+  // D1 has no row-level security, so this server action must check the
+  // caller itself — it is reachable by anyone who can POST to the page.
+  await requireOwner();
+
+  if (field !== "published" && field !== "featured") return;
+
+  await updateProperty(id, { [field]: value });
+  revalidatePath("/dashboard");
+  revalidatePath("/properties");
+  revalidatePath("/");
 }
 
 export default async function DashboardPage() {

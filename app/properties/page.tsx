@@ -29,19 +29,16 @@ export default function PropertiesPage() {
     async function load() {
       setLoading(true);
       try {
-        if (!process.env.NEXT_PUBLIC_SUPABASE_URL) {
-          setAllProperties(SEED_PROPERTIES);
-          return;
-        }
-        const { createClient } = await import("@/lib/supabase/client");
-        const supabase = createClient();
-        const { data } = await supabase
-          .from("properties")
-          .select("*, property_images(*)")
-          .eq("published", true)
-          .order("created_at", { ascending: false });
-        setAllProperties((data as Property[]) ?? SEED_PROPERTIES);
-      } catch {
+        const response = await fetch("/api/properties");
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const { properties } = (await response.json()) as {
+          properties: Property[];
+        };
+        // Only fall back to the seed data when the database genuinely has
+        // nothing — an empty result after a successful import is real.
+        setAllProperties(properties.length > 0 ? properties : SEED_PROPERTIES);
+      } catch (error) {
+        console.error("Could not load properties", error);
         setAllProperties(SEED_PROPERTIES);
       } finally {
         setLoading(false);

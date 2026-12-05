@@ -5,9 +5,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
 import { slugify, parsePriceLabel } from "@/lib/utils";
-import { uploadPropertyImage } from "@/lib/images";
+import {
+  createPropertyAction,
+  updatePropertyAction,
+  uploadPropertyImageAction,
+} from "@/app/dashboard/actions";
 import ImageUploader from "./ImageUploader";
 import StagedImagePicker from "./StagedImagePicker";
 import {
@@ -115,7 +118,6 @@ export default function PropertyForm({ mode, propertyId, defaultValues, existing
 
   async function onSubmit(rawData: FormData) {
     setServerError("");
-    const supabase = createClient();
     const data = {
       ...rawData,
       price: rawData.price ?? parsePriceLabel(rawData.price_label),
@@ -123,35 +125,23 @@ export default function PropertyForm({ mode, propertyId, defaultValues, existing
 
     try {
       if (mode === "new") {
-        const { data: newProp, error } = await supabase
-          .from("properties")
-          .insert({
-            ...data,
-            updated_at: new Date().toISOString(),
-          })
-          .select()
-          .single();
+        const newId = await createPropertyAction(data);
+        setSavedId(newId);
 
-        if (error) throw error;
-        setSavedId(newProp.id);
-
-        for (let i = 0; i < pendingFiles.length; i++) {
+        for (const file of pendingFiles) {
           try {
-            await uploadPropertyImage(supabase, newProp.id, pendingFiles[i], i);
+            const form = new FormData();
+            form.set("file", file);
+            await uploadPropertyImageAction(newId, form);
           } catch (imgErr) {
             const msg = imgErr instanceof Error ? imgErr.message : "Image upload failed.";
             setServerError((prev) => (prev ? `${prev} ${msg}` : msg));
           }
         }
 
-        router.push(`/dashboard/properties/${newProp.id}/edit`);
+        router.push(`/dashboard/properties/${newId}/edit`);
       } else {
-        const { error } = await supabase
-          .from("properties")
-          .update({ ...data, updated_at: new Date().toISOString() })
-          .eq("id", propertyId!);
-
-        if (error) throw error;
+        await updatePropertyAction(propertyId!, data);
         router.push("/dashboard");
       }
     } catch (err: unknown) {

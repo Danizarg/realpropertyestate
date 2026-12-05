@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import { usePathname } from "next/navigation";
+import { logoutAction } from "@/app/login/actions";
 
 interface DashboardShellProps {
   children: React.ReactNode;
@@ -10,12 +10,11 @@ interface DashboardShellProps {
 
 export default function DashboardShell({ children }: DashboardShellProps) {
   const pathname = usePathname();
-  const router = useRouter();
 
+  // Clearing the session cookie has to happen on the server, so logging out
+  // is a server action rather than a client call.
   async function handleLogout() {
-    const supabase = createClient();
-    await supabase.auth.signOut();
-    router.push("/login");
+    await logoutAction();
   }
 
   return (

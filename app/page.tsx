@@ -4,32 +4,31 @@ import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
 import PropertyCard from "@/components/properties/PropertyCard";
 import { SEED_PROPERTIES } from "@/lib/seed";
-import { getHomepageCoverSettings, getAboutVideoSettings } from "@/lib/settings";
+import { getHomepageCoverSettings, getAboutVideoSettings } from "@/lib/d1/settings";
+import { getFeaturedProperties, listProperties } from "@/lib/d1/properties";
 import { getYouTubeEmbedUrl } from "@/lib/utils";
 import type { Property } from "@/lib/types";
 
-async function getFeaturedProperties(): Promise<Property[]> {
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL) {
-    return SEED_PROPERTIES.filter((p) => p.featured);
-  }
-
+/**
+ * The three homepage cards. If the owner has not marked anything featured
+ * yet, fall back to the newest published listings so the section is never
+ * empty, and to the seed data only if the database is unreachable.
+ */
+async function featuredForHomepage(): Promise<Property[]> {
   try {
-    const { createClient } = await import("@/lib/supabase/server");
-    const supabase = await createClient();
-    const { data } = await supabase
-      .from("properties")
-      .select("*, property_images(*)")
-      .eq("published", true)
-      .eq("featured", true)
-      .limit(3);
-    return (data as Property[]) ?? SEED_PROPERTIES.filter((p) => p.featured);
-  } catch {
-    return SEED_PROPERTIES.filter((p) => p.featured);
+    const featured = await getFeaturedProperties(3);
+    if (featured.length > 0) return featured;
+
+    const newest = await listProperties({ sort: "newest", limit: 3 });
+    if (newest.length > 0) return newest;
+  } catch (error) {
+    console.error("Could not load featured properties", error);
   }
+  return SEED_PROPERTIES.filter((p) => p.featured);
 }
 
 export default async function HomePage() {
-  const featured = await getFeaturedProperties();
+  const featured = await featuredForHomepage();
   const cover = await getHomepageCoverSettings();
   const aboutVideo = await getAboutVideoSettings();
   const aboutVideoEmbedUrl = getYouTubeEmbedUrl(aboutVideo.youtubeUrl);

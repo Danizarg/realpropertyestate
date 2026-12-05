@@ -1,18 +1,21 @@
-import { createClient } from "@/lib/supabase/server";
-import { redirect } from "next/navigation";
+import { isOwner } from "@/lib/auth/owner";
 
 interface OwnerGuardProps {
   children: React.ReactNode;
 }
 
 export default async function OwnerGuard({ children }: OwnerGuardProps) {
-  const ownerEmail = process.env.OWNER_EMAIL;
+  {
+    // A failure to verify the session is treated as "not the owner", so a
+    // misconfigured deployment locks the dashboard rather than opening it.
+    let allowed = false;
+    try {
+      allowed = await isOwner();
+    } catch {
+      allowed = false;
+    }
 
-  try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-
-    if (!user || user.email !== ownerEmail) {
+    if (!allowed) {
       return (
         <div className="min-h-screen flex items-center justify-center bg-[#F5F4F1]">
           <div className="text-center p-12">
@@ -36,8 +39,6 @@ export default async function OwnerGuard({ children }: OwnerGuardProps) {
         </div>
       );
     }
-  } catch {
-    redirect("/login");
   }
 
   return <>{children}</>;

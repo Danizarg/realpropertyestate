@@ -1,9 +1,11 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
-import { uploadSiteMedia, deleteSiteMedia } from "@/lib/media";
-import { HOMEPAGE_COVER_KEY } from "@/lib/settings-constants";
+import {
+  uploadSiteMediaAction,
+  deleteSiteMediaAction,
+  saveHomepageCoverAction,
+} from "@/app/dashboard/actions";
 import type { HomepageCoverSettings } from "@/lib/types";
 
 interface HomepageCoverFormProps {
@@ -67,19 +69,22 @@ export default function HomepageCoverForm({ initial }: HomepageCoverFormProps) {
     setSuccess(false);
 
     try {
-      const supabase = createClient();
-
       let mediaUrl = currentMediaUrl;
       let storagePath = currentStoragePath;
       const previousStoragePath = currentStoragePath;
 
       if (pendingFile) {
-        const uploaded = await uploadSiteMedia(supabase, pendingFile, mediaType, "homepage-cover");
+        const form = new FormData();
+        form.set("file", pendingFile);
+        form.set("mediaType", mediaType);
+        form.set("folder", "homepage-cover");
+
+        const uploaded = await uploadSiteMediaAction(form);
         mediaUrl = uploaded.url;
         storagePath = uploaded.storagePath;
       }
 
-      const value = {
+      await saveHomepageCoverAction({
         mediaType,
         mediaUrl,
         storagePath,
@@ -87,17 +92,11 @@ export default function HomepageCoverForm({ initial }: HomepageCoverFormProps) {
         subtitle,
         buttonText,
         buttonLink,
-      };
-
-      const { error: upsertError } = await supabase
-        .from("site_settings")
-        .upsert({ key: HOMEPAGE_COVER_KEY, value, updated_at: new Date().toISOString() });
-
-      if (upsertError) throw new Error(upsertError.message);
+      });
 
       // Clean up the previous file only after the new one is safely saved.
       if (pendingFile && previousStoragePath) {
-        await deleteSiteMedia(supabase, previousStoragePath);
+        await deleteSiteMediaAction(previousStoragePath);
       }
 
       setCurrentMediaUrl(mediaUrl);

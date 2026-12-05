@@ -9,6 +9,7 @@ import PropertyCard from "@/components/properties/PropertyCard";
 import ContactForm from "@/components/forms/ContactForm";
 import { buildPropertyWhatsAppUrl } from "@/lib/whatsapp";
 import { SEED_PROPERTIES } from "@/lib/seed";
+import { getPropertyBySlug, listProperties } from "@/lib/d1/properties";
 import type { Property } from "@/lib/types";
 
 interface PageProps {
@@ -16,44 +17,44 @@ interface PageProps {
 }
 
 async function getProperty(slug: string): Promise<Property | null> {
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL) {
-    return SEED_PROPERTIES.find((p) => p.slug === slug) ?? null;
-  }
-
   try {
-    const { createClient } = await import("@/lib/supabase/server");
-    const supabase = await createClient();
-    const { data } = await supabase
-      .from("properties")
-      .select("*, property_images(*)")
-      .eq("slug", slug)
-      .eq("published", true)
-      .single();
-    return (data as Property) ?? null;
-  } catch {
+    const property = await getPropertyBySlug(slug);
+    if (property) return property;
+  } catch (error) {
+    console.error("Could not load property", slug, error);
+    // Only reach for the seed data when the database itself failed — a
+    // genuine "no such slug" must still render the 404.
     return SEED_PROPERTIES.find((p) => p.slug === slug) ?? null;
   }
+  return null;
 }
 
+/**
+ * Up to three other published listings that share this one's location or
+ * type, newest first.
+ */
 async function getRelatedProperties(property: Property): Promise<Property[]> {
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL) {
-    return SEED_PROPERTIES
-      .filter((p) => p.slug !== property.slug && (p.location === property.location || p.property_type === property.property_type))
-      .slice(0, 3);
-  }
-
   try {
-    const { createClient } = await import("@/lib/supabase/server");
-    const supabase = await createClient();
-    const { data } = await supabase
-      .from("properties")
-      .select("*, property_images(*)")
-      .eq("published", true)
-      .neq("slug", property.slug)
-      .or(`location.eq.${property.location},property_type.eq.${property.property_type}`)
-      .limit(3);
-    return (data as Property[]) ?? [];
-  } catch {
+    const [sameLocation, sameType] = await Promise.all([
+      property.location
+        ? listProperties({ location: property.location, limit: 4 })
+        : Promise.resolve([]),
+      property.property_type
+        ? listProperties({ propertyType: property.property_type, limit: 4 })
+        : Promise.resolve([]),
+    ]);
+
+    const seen = new Set<string>([property.slug]);
+    const related: Property[] = [];
+    for (const candidate of [...sameLocation, ...sameType]) {
+      if (seen.has(candidate.slug)) continue;
+      seen.add(candidate.slug);
+      related.push(candidate);
+      if (related.length === 3) break;
+    }
+    return related;
+  } catch (error) {
+    console.error("Could not load related properties", error);
     return [];
   }
 }
