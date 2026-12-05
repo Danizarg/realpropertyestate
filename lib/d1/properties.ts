@@ -40,18 +40,37 @@ function toImage(row: ImageRow): PropertyImage {
   return { ...row, is_cover: row.is_cover === 1 };
 }
 
-/** Attaches each property's images, in one extra query rather than N. */
-async function withImages(properties: Property[]): Promise<Property[]> {
+/**
+ * Attaches each property's images, in batched queries rather than N.
+ *
+ * coverOnly fetches just the cover row per property. The listing page renders
+ * one thumbnail per card, and sending every gallery row instead puts the whole
+ * library in the response — ~3.9 MB at 207 properties, against Vercel's 4.5 MB
+ * limit, growing with each property the owner adds.
+ */
+async function withImages(
+  properties: Property[],
+  opts: { coverOnly?: boolean } = {}
+): Promise<Property[]> {
   if (properties.length === 0) return properties;
 
+  // D1 caps a statement at 100 bound variables, so the ids are queried in
+  // batches instead of one IN (...). With 200+ properties a single query fails
+  // with "too many SQL variables" and the page falls back to the seed data.
+  const BATCH = 80;
   const ids = properties.map((p) => p.id);
-  const placeholders = ids.map(() => "?").join(", ");
-  const rows = await d1Query<ImageRow>(
-    `SELECT * FROM property_images
-     WHERE property_id IN (${placeholders})
-     ORDER BY property_id, is_cover DESC, sort_order`,
-    ids
-  );
+  const rows: ImageRow[] = [];
+  for (let i = 0; i < ids.length; i += BATCH) {
+    const batch = ids.slice(i, i + BATCH);
+    const placeholders = batch.map(() => "?").join(", ");
+    const chunk = await d1Query<ImageRow>(
+      `SELECT * FROM property_images
+       WHERE property_id IN (${placeholders})${opts.coverOnly ? " AND is_cover = 1" : ""}
+       ORDER BY property_id, is_cover DESC, sort_order`,
+      batch
+    );
+    rows.push(...chunk);
+  }
 
   const grouped = new Map<string, PropertyImage[]>();
   for (const row of rows) {
@@ -72,6 +91,8 @@ export interface PropertyFilters {
   minPrice?: number;
   maxPrice?: number;
   sort?: "newest" | "price-asc" | "price-desc";
+  /** Fetch only each property's cover image — enough for a card grid. */
+  coverOnly?: boolean;
   includeUnpublished?: boolean;
   limit?: number;
 }
@@ -109,7 +130,7 @@ export async function listProperties(
     (filters.limit ? ` LIMIT ${Math.max(1, Math.floor(filters.limit))}` : "");
 
   const rows = await d1Query<PropertyRow>(sql, params);
-  return withImages(rows.map(toProperty));
+  return withImages(rows.map(toProperty), { coverOnly: filters.coverOnly });
 }
 
 export async function getFeaturedProperties(limit = 6): Promise<Property[]> {
