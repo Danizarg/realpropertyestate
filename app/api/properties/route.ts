@@ -14,7 +14,10 @@ export const revalidate = 60;
 
 export async function GET() {
   try {
-    const properties = await listProperties({ sort: "newest" });
+    // coverOnly: the properties page renders one thumbnail per card. Sending
+    // every gallery row would make this response grow past Vercel's 4.5 MB
+    // limit as the owner adds listings.
+    const properties = await listProperties({ sort: "newest", coverOnly: true });
     return NextResponse.json(
       { properties },
       {
